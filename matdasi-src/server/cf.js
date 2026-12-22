@@ -8,11 +8,12 @@ import { ROOM_CHARS, MAX_PLAYERS, QUICK_WAIT } from '../shared/rules.js';
 
 // 우리 사이트(배포·미리보기)와 로컬 개발에서만 붙게 한다
 const ALLOW = /^https:\/\/santa-ginppai[a-z0-9-]*\.vercel\.app$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const NEAR = { locationHint: 'apac' };   // 한국에서 가까운 곳에 띄워 달라는 부탁 (보장은 아님)
+// 지역 고정(locationHint)은 안 한다: 무료 플랜에서 한국 접속은 시애틀·도쿄 같은 곳으로 들어오기도 해서,
+// 아시아로 고정하면 한국→시애틀→아시아로 돌아 오히려 느려졌다(282ms). 고정이 없으면 처음 연 사람 가까이에 뜬다.
 const CODE = /^[A-Z0-9]{4}$/;
 const JSON_H = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
 
-const matcher = (env) => env.MATCH.get(env.MATCH.idFromName('main'), NEAR);
+const matcher = (env) => env.MATCH.get(env.MATCH.idFromName('mm'));
 
 export default {
   async fetch(req, env) {
@@ -36,7 +37,7 @@ export default {
     } else if (a !== 'join' && a !== 'rejoin') return new Response('bad request', { status: 400 });
     if (!CODE.test(code)) return new Response('bad code', { status: 400 });
 
-    const room = env.ROOM.get(env.ROOM.idFromName(code), NEAR);
+    const room = env.ROOM.get(env.ROOM.idFromName(code));
     const h = new Headers(req.headers);
     h.set('x-room', code);
     return room.fetch(new Request(req, { headers: h }));
