@@ -4,6 +4,8 @@
 import WebSocket from 'ws';
 
 const URL_ = process.argv[2] || 'ws://localhost:8790/ws';
+// 실서버(3분 판)에 돌릴 때는 END_MS=240000 처럼 판 끝 대기를 늘린다
+const END_MS = +process.env.END_MS || 120000;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let fail = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++ };
@@ -111,7 +113,7 @@ async function main() {
   Q.drive();
 
   // 5) 끝까지
-  const end = await A.wait(m => m.t === 'end', 120000);
+  const end = await A.wait(m => m.t === 'end', END_MS);
   ok(end.r.length === 4, '판 끝: ' + end.r.map(r => `${r[1]}:${r[2]}`).join(' '));
   await B2.wait(m => m.t === 'end', 5000); await C.wait(m => m.t === 'end', 5000);
   ok(true, '셋 다 결과 받음');
@@ -119,7 +121,7 @@ async function main() {
   A.send({ t: 'again' });
   const l2 = await C.wait(m => m.t === 'lobby' && m.m.length === 3, 5000);
   ok(l2.m.length === 3, '한 판 더: 사람 셋이 로비로, AI는 빠짐');
-  await Q.wait(m => m.t === 'end', 120000);
+  await Q.wait(m => m.t === 'end', END_MS);
   ok(true, '빠른 입장 판도 끝까지');
   for (const c of [A, B2, C, Q]) c.close();
   console.log(fail ? `\n${fail}개 실패` : '\n모두 통과');

@@ -21,12 +21,16 @@ node test/bots.mjs ws://localhost:8790/ws   # MATDASI_DUR=15 MATDASI_WAIT=2 로 
 
 `?server=wss://…`로 다른 서버에 붙고, `?offline=1`이면 브라우저 안 AI 연습판이 열린다.
 
-## 서버 배포 (Neon Functions)
+## 서버 배포
 
-1. `npm run build`로 `dist/neon/index.mjs`(의존성 포함 한 파일)를 만든다.
-2. 그 파일을 `index.mjs` 하나만 든 zip으로 묶어 Neon 함수로 올린다(슬러그 예: `matdasi`).
-   웹소켓 하나가 호출 하나라서 방이 한 프로세스에 모이도록 인스턴스당 동시 연결(concurrency)을 넉넉히 준다.
-3. 받은 주소를 `../matdasi/index.html`의 `<meta name="matdasi-server" content="wss://…">`에 넣고 다시 Vercel 배포.
-4. 접속 허용 출처는 `server/neon.js`의 `ALLOW`(santa-ginppai*.vercel.app, localhost). 도메인을 붙이면 거기에 추가.
+**Neon Functions는 이 구조에 안 맞는다 (2026-12-22 확인).** `server/neon.js`를 기존 Neon 프로젝트에
+`matdasi` 함수로 올려 보니, 웹소켓 연결마다 다른 isolate(프로세스)로 가서 방 메모리를 같이 못 쓴다.
+연결 8개 → isolate 8개. 초대 코드로 들어가면 "방 없음", 빠른 입장도 각자 혼자 방이 된다.
+Neon 문서도 isolate 사이 공유는 Postgres로 하라고 하는데, 1초에 20번 주고받는 판에는 맞지 않는다.
 
+방 하나를 한 프로세스에 모아 주는 곳(예: Cloudflare Durable Objects, 상시 켜진 작은 서버)이 필요하다.
+`server/hub.js`는 웹소켓 종류를 가리지 않으므로 진입점만 새로 쓰면 된다.
+
+어디에 올리든 받은 주소를 `../matdasi/index.html`의 `<meta name="matdasi-server" content="wss://…">`에 넣고
+Vercel에 다시 배포한다. 접속 허용 출처는 진입점의 `ALLOW`(santa-ginppai*.vercel.app, localhost)를 따라 쓴다.
 `/health`가 방·접속 수를 JSON으로 돌려준다.

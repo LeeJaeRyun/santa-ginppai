@@ -14,6 +14,7 @@ await build({
 });
 await build({
   entryPoints: [path.join(here, 'server/neon.js')],
-  bundle: true, format: 'esm', platform: 'node', target: 'node22', minify: false,
+  bundle: true, format: 'esm', platform: 'node', target: 'node22', minifyWhitespace: true, minifySyntax: true, legalComments: 'none',
   outfile: path.join(here, 'dist/neon/index.mjs'), logLevel: 'info',
+  // 이름은 남겨 둔다: Neon 로그의 오류 위치를 읽을 수 있게
 });
