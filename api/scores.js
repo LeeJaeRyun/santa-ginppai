@@ -8,11 +8,14 @@ const ID = /^[a-z0-9]{8,32}$/;
 
 // 게임 규칙상 가능한 점수인지: 계급 n이면 지난 n번의 밤 목표를 모두 채웠고,
 // 한 밤에는 목표 + 마지막 선물(최대 100점) 넘게 못 모으며, 선물 나르기는 초당 15점을 넘기 어렵다.
-const target = k => 70 + 20 * k;
+// 2026-12-22 난이도 조정: 밤 목표가 계급마다 20점씩 → 12점씩 오른다.
+// 조정 전 화면을 아직 띄워 둔 사람도 막히지 않게 위쪽 한계는 예전 목표로 잡는다.
+const target = k => 70 + 12 * k;
+const oldTarget = k => 70 + 20 * k;
 function plausible(score, lv, sec) {
-  let min = 0;
-  for (let k = 0; k < lv; k++) min += target(k);
-  const max = min + 99 * lv + target(lv) - 1;
+  let min = 0, top = 0;
+  for (let k = 0; k < lv; k++) { min += target(k); top += oldTarget(k) }
+  const max = top + 99 * lv + oldTarget(lv) - 1;
   return score >= min && score <= max && score <= 15 * sec + 200;
 }
 

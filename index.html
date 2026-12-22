@@ -310,9 +310,10 @@ const RK=[['이병',0,1],['일병',0,2],['상병',0,3],['병장',0,4],['하사',
   ['소위',2,1],['중위',2,2],['대위',2,3],['소령',3,1],['중령',3,2],['대령',3,3],['준장',4,1],['소장',4,2],['중장',4,3],['대장',4,4]];
 const TIERS=['병사','부사관','위관장교','영관장교','장군'];
 const rk=n=>RK[Math.max(0,Math.min(n,RK.length-1))];
+// 난이도: 목표는 계급마다 12점씩, 산타는 천천히 빨라지다 준장쯤에서 멈춘다 (대장까지 갈 수 있게)
 function lvl(n){
-  const k=Math.min(n*.4,7);
-  return {rank:rk(n)[0],tier:rk(n)[1],target:70+n*20,
+  const k=Math.min(n*.3,5);
+  return {rank:rk(n)[0],tier:rk(n)[1],target:70+n*12,
     away:[Math.max(.7,2.4-k*.3),Math.max(1.6,4.2-k*.4)],
     warn:Math.max(.28,.8-k*.11),watch:[1.2+k*.1,2+k*.15],fake:Math.min(.45,k*.12)};
 }
