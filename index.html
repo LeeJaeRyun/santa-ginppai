@@ -62,6 +62,15 @@ main{max-width:1180px;margin:0 auto;padding:26px 16px 56px}
 .bar{flex:1;height:14px;background:var(--od2);border:2px solid var(--ink)}
 .bar i{display:block;height:100%;width:0;background:var(--yel)}
 .stage{position:relative}
+.view{position:relative}
+.view #cv{position:relative;z-index:1}
+#gl{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;pointer-events:none;background:#0a0d18;opacity:0;transition:opacity .8s}
+html.g3d #gl{opacity:1}
+html.g3d #cv{background:transparent}
+html.g3d .ov{background:#0a0d18a8}
+.gfx{display:flex;gap:8px;margin-top:8px}
+.gfx button{min-height:44px;padding:0 18px;font-size:15px}
+.gfx button[aria-pressed=true]{background:var(--red);color:#fff}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;background:#1d241a}
 .ov{position:absolute;inset:0;display:grid;place-items:center;background:#1d241ad0;padding:16px;overflow:auto}
 .ov[hidden]{display:none!important}
@@ -225,7 +234,7 @@ html.app.installed #installBtn{display:none}
     <div>최고 <b id="hBest">0</b></div>
   </div>
   <div class="stage">
-    <canvas id="cv" width="960" height="540" aria-label="게임 화면"></canvas>
+    <div class="view"><canvas id="gl" aria-hidden="true"></canvas><canvas id="cv" width="960" height="540" aria-label="게임 화면"></canvas></div>
     <div class="ov" id="ov">
       <div class="order">
         <span class="stamp">극비</span>
@@ -253,6 +262,7 @@ html.app.installed #installBtn{display:none}
   <div><h3>움직이기</h3><p><kbd>Space</kbd> 또는 <kbd>→</kbd>를 누르고 있으면 이동. 빈손이면 트리로, 선물을 들면 관물대로 알아서 간다.</p></div>
   <div><h3>후다닥</h3><p><kbd>Shift</kbd>를 같이 누르면 두 배 빠르다. 대신 소음이 확 차고, 꽉 차면 산타가 바로 돌아본다.</p></div>
   <div><h3>얼음</h3><p>산타가 정면을 보는 동안 움직이면 적발. 선물을 뺏기고 관물대로 쫓겨난다. 세 번 걸리면 끝.</p></div>
+  <div><h3>그래픽</h3><p>기본은 3D 생활관이다. 폰이 버벅이면 2D로 바꿔라. 너무 느리면 알아서 2D로 바뀐다.</p><div class="gfx"><button type="button" id="gfx3" aria-pressed="true">3D</button><button type="button" id="gfx2" class="ghost" aria-pressed="false">2D</button></div></div>
   <div><h3>진급</h3><p>목표 점수를 채우는 순간 바로 한 계급 진급. 병사에서 부사관, 위관·영관장교를 거쳐 장군까지 18계급, 단계마다 군복이 바뀐다. 06:00 전까지 못 채우면 작전 실패.</p></div>
 </section>
 </div>
@@ -500,8 +510,9 @@ function cardImg(K){const k=JSON.stringify(K);if(!CARDS.has(k))CARDS.set(k,SPR.c
 async function makeCard(){
   try{await Promise.all([document.fonts.load("80px 'Do Hyeon'"),document.fonts.load("700 60px 'Gothic A1'")])}catch(e){}
   const lv=Math.max(bestLv,S?S.lv:0),r=rk(lv),hgc=isHGC(),K={tier:r[1],ins:r[2],hgc};
-  const man=cardImg(K),bd=new Image();bd.src=badgeSrc(lv);
-  await Promise.all([man.decode(),bd.decode()].map(p=>p.catch(()=>{})));
+  let man=null;if(G3D){try{man=await G3D.portrait(K)}catch(e){man=null}}
+  if(!man)man=cardImg(K);const bd=new Image();bd.src=badgeSrc(lv);
+  await Promise.all([man.decode?man.decode():0,bd.decode()].map(p=>Promise.resolve(p).catch(()=>{})));
   const c=document.createElement('canvas');c.width=1080;c.height=1920;const g=c.getContext('2d');
   const T=(t,x,y,sz,col,f="'Do Hyeon'",w='400',al='center')=>{g.font=`${w} ${sz}px ${f},sans-serif`;g.textAlign=al;g.fillStyle=col;g.fillText(t,x,y)};
   const fit=(t,sz,max,f="'Do Hyeon'",w='400')=>{g.font=`${w} ${sz}px ${f},sans-serif`;while(sz>20&&g.measureText(t).width>max){sz-=4;g.font=`${w} ${sz}px ${f},sans-serif`}return sz};
@@ -669,7 +680,23 @@ function drawMarine(){
   if(S&&S.grab>0){rr(x-26,FY-200,52,9,4,'#0009');rr(x-26,FY-200,52*S.grab/.6,9,4,'#f2c14e')}
 }
 
+let VIG=null;
 function drawFx(){
+  if(G3D){
+    if(!VIG){VIG=cx.createRadialGradient(W/2,H/2,300,W/2,H/2,640);VIG.addColorStop(0,'rgba(0,0,12,0)');VIG.addColorStop(1,'rgba(0,0,12,.38)')}
+    cx.fillStyle=VIG;cx.fillRect(0,0,W,H);
+    if(!S)return;
+    if(S.run&&S.hold<=0){const n=S.next,p=G3D.pileTop(),t='다음: '+n.n+' +'+n.v;cx.font="16px 'Do Hyeon',sans-serif";const w=cx.measureText(t).width+28;
+      rr(p.x-w/2,p.y-28,w,28,14,'#0b1230d9');text(t,p.x,p.y-8,16,n.v>=100?'#ffe27a':'#f2c14e')}
+    for(const p of S.parts){const a=G3D.anchor(p.x,2.2),y=a.y+(p.y-(FY-150));cx.globalAlpha=Math.min(1,p.t*1.5);cx.lineWidth=4;cx.strokeStyle='#0b1230';cx.font="20px 'Do Hyeon',sans-serif";cx.textAlign='left';cx.strokeText(p.txt,a.x+30,y);text(p.txt,a.x+30,y,20,p.c,'left');cx.globalAlpha=1}
+    if(S.say){
+      cx.font="18px 'Do Hyeon',sans-serif";const w=cx.measureText(S.say.t).width+30,h=G3D.santaHead();
+      const bx=Math.max(8,Math.min(W-w-8,h.x-w-10)),byy=Math.max(8,h.y-30);
+      rr(bx,byy,w,40,12,'#fff');poly([bx+w-30,byy+40,bx+w-12,byy+40,bx+w+6,byy+54],'#fff');
+      text(S.say.t,bx+w/2,byy+27,18,'#c8102e');
+    }
+    if(S.grab>0){const a=G3D.anchor(S.x,2.35);rr(a.x-26,a.y,52,9,4,'#0009');rr(a.x-26,a.y,52*S.grab/.6,9,4,'#f2c14e')}
+  }else{
   // 따뜻한 조명과 비네트
   cx.save();cx.globalCompositeOperation='lighter';
   let g=cx.createRadialGradient(TX,FY-160,10,TX,FY-160,300);g.addColorStop(0,'rgba(255,170,80,.16)');g.addColorStop(1,'rgba(255,170,80,0)');
@@ -686,6 +713,7 @@ function drawFx(){
     rr(bx,byy,w,40,12,'#fff');poly([bx+w-34,byy+40,bx+w-16,byy+40,bx+w-4,byy+56],'#fff');
     text(S.say.t,bx+w/2,byy+27,18,'#c8102e');
   }
+  }
   if(S.banner){
     const b=S.banner,a=Math.min(1,b.d*2,(b.max-b.d)*4);cx.globalAlpha=a;
     rr(W/2-200,120,400,64,14,'#c8102e');text(b.t,W/2,163,32,'#fff');cx.globalAlpha=1;
@@ -697,7 +725,18 @@ function drawFx(){
 let ready=false;
 SPR.set(skinK(0));
 Promise.all(SPR.imgs.map(i=>i.decode().catch(()=>{}))).then(()=>{ready=true});
-function draw(){
+const V3={};const NOSTASH=[];
+function view3d(){
+  const v=V3,on=!!S;
+  v.game=on;v.run=!!(on&&S.run);v.x=on?S.x:STASH;v.hold=on?S.hold:0;
+  v.moving=!!(v.run&&S.moving&&S.hold<=0);v.running=v.moving&&I.run;
+  v.carry=on?S.carry:null;v.grab=on?S.grab:0;v.sa=on?S.sa.st:'away';v.next=on?S.next:GIFTS[4];
+  v.stash=on?S.stash:NOSTASH;v.lv=on?S.lv:0;v.K=skinK(on?S.lv:0);v.noise=on?S.noise:0;
+  v.clock=on?23*60+Math.min(S.t,ROUND)/ROUND*420:23*60;
+  return v;
+}
+function draw(dt){
+  if(G3D){try{G3D.frame(view3d(),dt)}catch(e){console.error(e);off3D('err')}cx.clearRect(0,0,W,H);if(G3D){drawFx();return}}
   cx.clearRect(0,0,W,H);
   if(!ready){cx.fillStyle='#1d241a';cx.fillRect(0,0,W,H);text('그리는 중…',W/2,H/2,28,'#f2c14e');return}
   drawRoom();drawLocker();drawTree();drawSanta();drawMarine();drawFx();
@@ -716,7 +755,7 @@ function hud(){
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  update(dt);draw();hud();
+  update(dt);draw(dt);hud();
   requestAnimationFrame(loop);
 }
 
@@ -774,6 +813,34 @@ $('installBtn').addEventListener('click',async()=>{
 if('serviceWorker' in navigator&&!window.claude&&/(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
+// ---------- 3D 무대 (three.js, 따로 불러온다) ----------
+let G3D=null,g3dLoading=false;
+let auto2d=false;
+const want3D=()=>!auto2d&&store.get('ginppai-gfx')!=='2d'&&!/[?&]2d=1/.test(location.search);
+async function boot3D(){
+  if(G3D||g3dLoading||!want3D())return;
+  g3dLoading=true;
+  try{
+    const m=await import('./stage3d.js');
+    const fq=(location.search.match(/[?&]q=([0-2])/)||[])[1];
+    const g=await m.create({canvas:$('gl'),gifts:GIFTS,badge:(t,n)=>SPR.badge(t,n),onFail:r=>off3D(r),
+      q:fq!==undefined?+fq:store.get('ginppai-q')!==null?+store.get('ginppai-q'):undefined,fixed:fq!==undefined,onQ:q=>store.set('ginppai-q',q)});
+    if(g&&want3D()){G3D=g;root.classList.add('g3d')}else if(g)g.dispose();
+  }catch(e){console.warn('3D 무대를 못 켰다',e)}
+  g3dLoading=false;syncGfx();
+}
+function off3D(why){
+  if(G3D){const g=G3D;G3D=null;try{g.dispose()}catch(e){}}
+  root.classList.remove('g3d');
+  const n=$('gl').cloneNode();$('gl').replaceWith(n);
+  if(why==='slow'||why==='lost'||why==='err'){auto2d=true;if(why==='slow')toast('폰이 버거워해서 <b>2D 화면</b>으로 바꿨다. 교범 탭에서 다시 3D로 켤 수 있다.',8000)}
+  syncGfx();
+}
+function syncGfx(){const on=want3D();$('gfx3').setAttribute('aria-pressed',on);$('gfx2').setAttribute('aria-pressed',!on);$('gfx3').className=on?'':'ghost';$('gfx2').className=on?'ghost':''}
+$('gfx3').addEventListener('click',()=>{auto2d=false;store.set('ginppai-gfx','3d');store.set('ginppai-q',0);syncGfx();boot3D()});
+$('gfx2').addEventListener('click',()=>{store.set('ginppai-gfx','2d');off3D()});
+syncGfx();
+
 // ---------- boot ----------
 function start(d){
   if(d&&d.best>best)best=d.best;
@@ -782,6 +849,7 @@ function start(d){
   if(NICK&&best>0&&store.get('ginppai-sync')!=='neon'){store.set('ginppai-sync','neon');register()}else loadLB();
   window.claude?.hot?.snapshot?.(()=>({best}));
   requestAnimationFrame(t=>{last=t;loop(t)});
+  setTimeout(boot3D,30);
   if(/[?&]card=1/.test(location.search)){history.replaceState(null,'',location.pathname+'?app=1');if(best>0||bestLv>0)setTimeout(openCard,500)}
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
