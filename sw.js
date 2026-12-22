@@ -1,5 +1,5 @@
 // 산타 몰래 긴빠이 서비스 워커: 오프라인에서도 게임이 열리게 한다 (랭킹은 항상 네트워크)
-const V='ginppai-v3';
+const V='ginppai-v4';
 const SHELL=['/','/index.html','/sprites.js','/stage3d.js','/manifest.webmanifest','/icons/icon-192.png','/icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

@@ -27,7 +27,7 @@
 </script>
 <title>산타 몰래 긴빠이</title>
 <meta name="claude:search" content="크리스마스 이브 해병대 생활관에서 산타가 등을 돌린 사이 트리 밑 선물을 몰래 가져와 관물대에 숨기는 브라우저 게임. 버튼이나 스페이스바를 누르고 있으면 살금살금 움직이고, 산타가 돌아보면 멈춰야 한다. 무궁화 꽃이 피었습니다 같은 멈춤 게임에 소음 게이지와 계급 진급 단계가 더해졌다. 해병대 빨강과 노랑, 국방색, 카키 종이색의 군용 스텐실·병영 게시판 스타일이고 캐릭터는 빨간 해병 생활복을 입는다.">
-<meta property="og:title" content="산타 몰래 긴빠이 — 너는 몇 기야?!">
+<meta property="og:title" content="산타 몰래 긴빠이 — 너 몇 기야?!">
 <meta property="og:description" content="산타가 등 돌린 사이 선물을 긴빠이하고 이병부터 대장까지 진급하라. 계급 카드를 받아 자랑하자.">
 <meta property="og:url" content="https://santa-ginppai.vercel.app">
 <meta property="og:type" content="website">
@@ -69,9 +69,6 @@ main{max-width:1180px;margin:0 auto;padding:26px 16px 56px}
 html.g3d #gl{opacity:1}
 html.g3d #cv{background:transparent}
 html.g3d .ov{background:#0a0d18a8}
-.gfx{display:flex;gap:8px;margin-top:8px}
-.gfx button{min-height:44px;padding:0 18px;font-size:15px}
-.gfx button[aria-pressed=true]{background:var(--red);color:#fff}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;background:#1d241a}
 .ov{position:absolute;inset:0;display:grid;place-items:center;background:#1d241ad0;padding:16px;overflow:auto}
 .ov[hidden]{display:none!important}
@@ -128,6 +125,7 @@ dialog::backdrop{background:#1d241ae0}
 dialog h2{color:var(--red);font-size:30px;margin-bottom:10px}
 #cardImg{height:min(58vh,620px);width:auto;max-width:100%;margin:0 auto;aspect-ratio:9/16;display:block;border:3px solid var(--ink);background:var(--paper);object-fit:contain}
 #cardMsg{margin:10px 0 0;color:var(--mute);font-size:14px}
+#cardMsg:empty{display:none}
 .dlgb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dlgb button{flex:1 1 140px;min-height:46px;font-size:15px;padding:0 12px}
 @media(prefers-reduced-motion:reduce){button:active,.ctl button.on{transform:none}}
@@ -263,7 +261,6 @@ html.app.installed #installBtn{display:none}
   <div><h3>움직이기</h3><p><kbd>Space</kbd> 또는 <kbd>→</kbd>를 누르고 있으면 이동. 빈손이면 트리로, 선물을 들면 관물대로 알아서 간다.</p></div>
   <div><h3>후다닥</h3><p><kbd>Shift</kbd>를 같이 누르면 두 배 빠르다. 대신 소음이 확 차고, 꽉 차면 산타가 바로 돌아본다.</p></div>
   <div><h3>얼음</h3><p>산타가 정면을 보는 동안 움직이면 적발. 선물을 뺏기고 관물대로 쫓겨난다. 세 번 걸리면 끝.</p></div>
-  <div><h3>그래픽</h3><p>기본은 3D 생활관이다. 폰이 버벅이면 2D로 바꿔라. 너무 느리면 알아서 2D로 바뀐다.</p><div class="gfx"><button type="button" id="gfx3" aria-pressed="true">3D</button><button type="button" id="gfx2" class="ghost" aria-pressed="false">2D</button></div></div>
   <div><h3>진급</h3><p>목표 점수를 채우는 순간 바로 한 계급 진급. 병사에서 부사관, 위관·영관장교를 거쳐 장군까지 18계급, 단계마다 군복이 바뀐다. 06:00 전까지 못 채우면 작전 실패.</p></div>
 </section>
 </div>
@@ -414,12 +411,13 @@ function endRound(){
   S.run=false;const L=lvl(S.lv);
   if(S.score>=L.target){
     const from=L.rank;S.lv++;S.lives=Math.min(3,S.lives+1);noteBest();
-    const to=lvl(S.lv).rank,newTier=lvl(S.lv).tier!==L.tier,maxed=S.lv>=RK.length-1;
+    const to=lvl(S.lv).rank,newTier=lvl(S.lv).tier!==L.tier,maxed=S.lv>=RK.length-1,top=from===to;
     beep(523,.12,'triangle',.08);setTimeout(()=>beep(659,.12,'triangle',.08),120);setTimeout(()=>beep(784,.25,'triangle',.08),240);
     const clock=$('hClock').textContent;
-    const head=newTier?(lvl(S.lv).tier>=2?'임관! ':'진급! ')+from+' → '+to:'진급! '+from+' → '+to;
+    // 대장이 된 뒤에도 밤은 이어진다: 그때부터는 연승을 센다
+    const head=top?`작전 성공! 대장 ${S.lv-RK.length+1}연승`:(newTier&&lvl(S.lv).tier===2?'임관! ':'진급! ')+from+' → '+to;
     const extra=newTier?` ${TIERS[lvl(S.lv).tier]}의 길이 열렸다. 군복이 바뀐다!`:'';
-    show(head,`${clock}에 목표 ${L.target}점 달성! 오늘 밤 ${S.score}점, 누적 ${S.total}점.${extra} ${maxed?'해병대 최고 계급이다. 이제 기록만 남았다.':`다음 밤 목표는 ${lvl(S.lv).target}점.`}`,'다음 밤 작전',newRound,false);
+    show(head,`${clock}에 목표 ${L.target}점 달성! 오늘 밤 ${S.score}점, 누적 ${S.total}점.${extra} ${maxed&&!top?'해병대 최고 계급이다. 이제 기록만 남았다.':`다음 밤 목표는 ${lvl(S.lv).target}점.`}`,'다음 밤 작전',newRound,false);
     submit();
   }else gameOver(`06:00 기상나팔. 목표 ${L.target}점에 ${L.target-S.score}점 모자랐다`);
 }
@@ -511,6 +509,8 @@ function cardImg(K){const k=JSON.stringify(K);if(!CARDS.has(k))CARDS.set(k,SPR.c
 async function makeCard(){
   try{await Promise.all([document.fonts.load("80px 'Do Hyeon'"),document.fonts.load("700 60px 'Gothic A1'")])}catch(e){}
   const lv=Math.max(bestLv,S?S.lv:0),r=rk(lv),hgc=isHGC(),K={tier:r[1],ins:r[2],hgc};
+  // 3D가 아직 켜지는 중이면 기다렸다가 3D 초상을 쓴다
+  for(let i=0;i<150&&g3d==='loading';i++)await new Promise(r=>setTimeout(r,100));
   let man=null;if(G3D){try{man=await G3D.portrait(K)}catch(e){man=null}}
   if(!man)man=cardImg(K);const bd=new Image();bd.src=badgeSrc(lv);
   await Promise.all([man.decode?man.decode():0,bd.decode()].map(p=>Promise.resolve(p).catch(()=>{})));
@@ -543,12 +543,12 @@ async function makeCard(){
   T(TIERS[r[1]]+(lv>=RK.length-1?' · 최고 계급':''),720,1672,44,P);
   const st=`최고 누적 ${Math.max(best,S?S.total:0).toLocaleString()}점`+(MINE&&MINE.rank?` · 전국 ${MINE.rank}위`:'');
   T(st,540,1768,fit(st,46,940,"'Gothic A1'",'700'),INK,"'Gothic A1'",'700');
-  T('너는 몇 기야?!',540,1852,76,RD);
+  T('너 몇 기야?!',540,1852,76,RD);
   T('santa-ginppai.vercel.app',540,1896,30,'#55553f',"'Gothic A1'",'700');
   return new Promise(res=>c.toBlob(res,'image/png'));
 }
 let CARD=null;
-function brag(){const r=rk(Math.max(bestLv,S?S.lv:0))[0];return `나 해병 ${r}이다! 산타 몰래 선물 긴빠이 중. 너는 몇 기야?! ${SITE}`}
+function brag(){const r=rk(Math.max(bestLv,S?S.lv:0))[0];return `나 해병 ${r}이다! 산타 몰래 선물 긴빠이 중. 너 몇 기야?! ${SITE}`}
 async function openCard(){
   const dlg=$('cardDlg');if(dlg.open)return;
   I.on=I.run=false;sync();
@@ -561,8 +561,7 @@ async function openCard(){
   $('cardImg').src=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(CARD.url);fr.readAsDataURL(blob)});
   const can=!INAPP&&!!(navigator.canShare&&navigator.canShare({files:[file]}));
   $('cShare').hidden=!can;$('cSave').hidden=INAPP;$('cExt').hidden=!INAPP;
-  $('cardMsg').textContent=INAPP?'인스타 앱 안에서는 공유·저장이 막혀 있다. 카드를 길게 눌러 사진에 저장하거나, 아래 버튼으로 브라우저에서 열어라 (기록은 그대로 넘어간다).'
-    :can?'공유를 누르고 Instagram → 스토리를 고르면 바로 올라간다.':'이미지를 저장한 뒤 인스타 스토리에 올려라. (폰에서 열면 바로 공유할 수 있다)';
+  $('cardMsg').textContent='';
 }
 $('cShare').addEventListener('click',async()=>{
   if(!CARD)return;
@@ -723,9 +722,13 @@ function drawFx(){
   if(S.run){const p=S.t/ROUND;rr(16,H-20,W-32,8,4,'#0006');rr(16,H-20,(W-32)*p,8,4,p>.85?'#ff6b6b':'#f2c14e')}
 }
 
-let ready=false;
-SPR.set(skinK(0));
-Promise.all(SPR.imgs.map(i=>i.decode().catch(()=>{}))).then(()=>{ready=true});
+// 2D 그림(sprites.js)은 3D가 끝내 안 켜지는 기기에서만 비상용으로 쓴다
+let ready=false,prepped=false;
+function prep2D(){if(prepped)return;prepped=true;SPR.set(skinK(S?S.lv:0));Promise.all(SPR.imgs.map(i=>i.decode().catch(()=>{}))).then(()=>{ready=true})}
+function drawWait(){
+  cx.fillStyle='#0a0d18';cx.fillRect(0,0,W,H);
+  cx.globalAlpha=.6+.4*Math.sin(T*4);text('생활관 불 켜는 중…',W/2,H/2+10,30,'#f2c14e');cx.globalAlpha=1;
+}
 const V3={};const NOSTASH=[];
 function view3d(){
   const v=V3,on=!!S;
@@ -737,8 +740,10 @@ function view3d(){
   return v;
 }
 function draw(dt){
-  if(G3D){try{G3D.frame(view3d(),dt)}catch(e){console.error(e);off3D('err')}cx.clearRect(0,0,W,H);if(G3D){drawFx();return}}
+  if(G3D){try{G3D.frame(view3d(),dt)}catch(e){console.error(e);fail3D('err')}cx.clearRect(0,0,W,H);if(G3D){drawFx();return}}
   cx.clearRect(0,0,W,H);
+  if(g3d!=='off'){drawWait();return}
+  prep2D();
   if(!ready){cx.fillStyle='#1d241a';cx.fillRect(0,0,W,H);text('그리는 중…',W/2,H/2,28,'#f2c14e');return}
   drawRoom();drawLocker();drawTree();drawSanta();drawMarine();drawFx();
 }
@@ -756,7 +761,9 @@ function hud(){
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  update(dt);draw(dt);hud();
+  // 3D가 켜지는 동안(첫 로딩·컨텍스트 복구)은 판을 멈춰 둔다
+  if(g3d==='loading'&&S&&S.run)T+=dt;else update(dt);
+  draw(dt);hud();
   requestAnimationFrame(loop);
 }
 
@@ -815,32 +822,36 @@ if('serviceWorker' in navigator&&!window.claude&&/(^|\.)vercel\.app$|^localhost$
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 // ---------- 3D 무대 (three.js, 따로 불러온다) ----------
-let G3D=null,g3dLoading=false;
-let auto2d=false;
-const want3D=()=>!auto2d&&store.get('ginppai-gfx')!=='2d'&&!/[?&]2d=1/.test(location.search);
+// 화면은 3D 하나다. 느린 폰은 화질만 낮춘다. 컨텍스트를 잃거나 오류가 나면 새 캔버스로 다시 켠다.
+// 2D 그림은 WebGL2가 없어서 세 번 연달아 못 켤 때만 비상용으로 그린다.
+let G3D=null,g3d='loading',g3dBusy=false,g3dFails=0,g3dAt=0,g3dGen=0;
+try{localStorage.removeItem('ginppai-gfx')}catch(e){}
 async function boot3D(){
-  if(G3D||g3dLoading||!want3D())return;
-  g3dLoading=true;
+  if(G3D||g3dBusy||g3d==='off')return;
+  g3dBusy=true;g3d='loading';
+  const gen=++g3dGen;let g=null;
   try{
     const m=await import('./stage3d.js');
     const fq=(location.search.match(/[?&]q=([0-2])/)||[])[1];
-    const g=await m.create({canvas:$('gl'),gifts:GIFTS,badge:(t,n)=>SPR.badge(t,n),onFail:r=>off3D(r),
+    g=await m.create({canvas:$('gl'),gifts:GIFTS,badge:(t,n)=>SPR.badge(t,n),onFail:r=>{if(gen===g3dGen)fail3D(r)},
       q:fq!==undefined?+fq:store.get('ginppai-q')!==null?+store.get('ginppai-q'):undefined,fixed:fq!==undefined,onQ:q=>store.set('ginppai-q',q)});
-    if(g&&want3D()){G3D=g;root.classList.add('g3d')}else if(g)g.dispose();
   }catch(e){console.warn('3D 무대를 못 켰다',e)}
-  g3dLoading=false;syncGfx();
+  g3dBusy=false;
+  // 켜는 사이에 캔버스를 잃었으면 이번 것은 버리고 다시 켠다
+  if(gen!==g3dGen){if(g)try{g.dispose()}catch(e){}if(g3d==='loading')setTimeout(boot3D,300);return}
+  if(g){G3D=g;g3d='on';g3dAt=performance.now();root.classList.add('g3d')}
+  else fail3D('start');
 }
-function off3D(why){
+function fail3D(why){
+  g3dGen++;
   if(G3D){const g=G3D;G3D=null;try{g.dispose()}catch(e){}}
   root.classList.remove('g3d');
   const n=$('gl').cloneNode();$('gl').replaceWith(n);
-  if(why==='slow'||why==='lost'||why==='err'){auto2d=true;if(why==='slow')toast('폰이 버거워해서 <b>2D 화면</b>으로 바꿨다. 교범 탭에서 다시 3D로 켤 수 있다.',8000)}
-  syncGfx();
+  if(g3dAt&&performance.now()-g3dAt>20000)g3dFails=0;
+  g3dAt=0;
+  if(++g3dFails>=3){g3d='off';console.warn('3D를 못 켜서 비상용 2D로 그린다',why);return}
+  g3d='loading';setTimeout(boot3D,why==='lost'?800:300);
 }
-function syncGfx(){const on=want3D();$('gfx3').setAttribute('aria-pressed',on);$('gfx2').setAttribute('aria-pressed',!on);$('gfx3').className=on?'':'ghost';$('gfx2').className=on?'ghost':''}
-$('gfx3').addEventListener('click',()=>{auto2d=false;store.set('ginppai-gfx','3d');store.set('ginppai-q',0);syncGfx();boot3D()});
-$('gfx2').addEventListener('click',()=>{store.set('ginppai-gfx','2d');off3D()});
-syncGfx();
 
 // ---------- boot ----------
 function start(d){

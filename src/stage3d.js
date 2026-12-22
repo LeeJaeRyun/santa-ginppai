@@ -414,7 +414,7 @@ export async function create(o) {
 
     composer.render(dt);
 
-    // ---------- 성능 감시: 느리면 화질을 낮추고, 그래도 많이 느리면 2D로 ----------
+    // ---------- 성능 감시: 느리면 화질을 낮춘다 (가장 낮은 화질에서 멈춘다. 2D로는 안 바꾼다) ----------
     const now = performance.now(), raw = now - lastNow; lastNow = now;
     if (!o.fixed && !document.hidden && raw > 0 && raw < 250) {
       perf.push(raw);
@@ -423,7 +423,6 @@ export async function create(o) {
         const med = perf[45]; perf.length = 0; perfWin++;
         if (perfWin > 2) {
           if (med > 30 && q > 0) { if (++slowN >= 2) { setQ(q - 1); slowN = 0; o.onQ && o.onQ(q) } }
-          else if (med > 55 && q === 0) { if (++slowN >= 3) o.onFail && o.onFail('slow') }
           else slowN = 0;
         }
       }
