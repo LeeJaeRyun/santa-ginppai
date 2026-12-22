@@ -27,7 +27,8 @@
 |---|---|
 | `index.html` | 게임 전체 (캔버스, UI, 랭킹, 계급 카드, 앱 화면) |
 | `sprites.js` | 캐릭터·산타·배경을 그리는 SVG 스프라이트 |
-| `api/scores.js` | 랭킹 API (Vercel 서버리스 함수 + Vercel Blob) |
+| `api/scores.js` | 랭킹 API (Vercel 서버리스 함수, Neon Postgres의 `scores`·`runs` 표, 점수 검증) |
+| `api/og.js` | 링크 미리보기 이미지 (Neon의 `assets` 표에서 꺼내 줌) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | 웹앱 설치·오프라인 |
 | `matdasi/` | 맛다시 긴빠이 화면 (`index.html` + 빌드된 `game.js`) |
 | `matdasi-src/` | 맛다시 소스: 화면, 공용 게임 규칙, 실시간 서버(Cloudflare Durable Objects), 통합 시험. Vercel에는 안 올라간다 |
@@ -40,7 +41,8 @@
 python -m http.server 8765
 ```
 
-배포는 Vercel 프로젝트 `santa-ginppai`. 랭킹 저장에 `BLOB_READ_WRITE_TOKEN` 환경 변수가 필요하다.
+배포는 Vercel 프로젝트 `santa-ginppai`. 랭킹과 미리보기 이미지는 Neon Postgres(프로젝트 `santa-ginppai`)에 있고,
+Vercel 환경 변수 `DATABASE_URL`이 필요하다.
 
 맛다시 화면도 같은 Vercel 배포에 `/matdasi`로 함께 올라간다. 실시간 서버만 Cloudflare Workers
 (`wss://matdasi.xmas-village-server.workers.dev/ws`)에 따로 있다. 빌드·로컬 실행·서버 배포 순서는 [`matdasi-src/README.md`](matdasi-src/README.md).
