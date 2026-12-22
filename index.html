@@ -315,7 +315,7 @@ const I={on:false,run:false};
 let S,T=0,best=0,act=null;
 try{best=+localStorage.getItem('ginppai-best')||0}catch(e){}
 
-function newGame(){S={lv:0,total:0,lives:3};newRound()}
+function newGame(){S={lv:0,total:0,lives:3};RUNP=startRun();newRound()}
 function newRound(){
   Object.assign(S,{score:0,t:0,x:STASH,carry:null,next:pick(),grab:0,noise:0,hold:0,ph:0,run:true,
     sa:{st:'away',t:2.5,grace:0},say:null,banner:null,parts:[],stash:[]});
@@ -433,9 +433,14 @@ function noteBest(){
   if(S.lv>bestLv){bestLv=S.lv;store.set('ginppai-bestlv',bestLv)}
   if(S.total>best){best=S.total;store.set('ginppai-best',best)}
 }
-async function post(score,lv){
+// 판을 시작할 때 서버에 알려 둔다 (점수 검증용)
+let RUNP=Promise.resolve(null);
+async function startRun(){
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',id:PID})});return r.ok?(await r.json()).run:null}catch(e){return null}
+}
+async function post(score,lv,run){
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:PID,nick:NICK,score,lv})});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:PID,nick:NICK,score,lv,...(run?{run}:{})})});
     if(!r.ok)throw 0;
     const d=await r.json();
     if(d.lv>bestLv){bestLv=d.lv;store.set('ginppai-bestlv',bestLv)}
@@ -443,7 +448,7 @@ async function post(score,lv){
 }
 async function submit(){
   if(!NICK||!S||S.total<=0)return;
-  await post(S.total,S.lv);
+  await post(S.total,S.lv,await RUNP);
   loadLB();
 }
 // 닉네임을 정하면 최고 기록을 랭킹에 올린다
