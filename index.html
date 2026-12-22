@@ -23,6 +23,7 @@
     if(/^[a-z0-9]{8,32}$/.test(d.i)&&(!L.getItem('ginppai-id')||num('ginppai-best')<=(+d.b||0))){L.setItem('ginppai-id',d.i);if(d.n)L.setItem('ginppai-nick',String(d.n).slice(0,10))}
     if((+d.b||0)>num('ginppai-best'))L.setItem('ginppai-best',+d.b);if((+d.l||0)>num('ginppai-bestlv'))L.setItem('ginppai-bestlv',+d.l);
     u.searchParams.delete('m');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
+  if(/[?&]card=1/.test(location.search))r.classList.add('nointro');
   if(/Instagram|FBAN|FBAV|FB_IAB|KAKAOTALK|NAVER\(inapp|Line\/|Barcelona|Threads|everytimeApp|DaumApps/i.test(navigator.userAgent))r.classList.add('inapp')})();
 </script>
 <title>산타 몰래 긴빠이</title>
@@ -135,6 +136,45 @@ dialog h2{color:var(--red);font-size:30px;margin-bottom:10px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);background:var(--ink);color:var(--paper);border:3px solid var(--yel);padding:12px 14px;font-size:15px;z-index:50;box-shadow:5px 5px 0 #000}
 .toast[hidden]{display:none}
 .toast b{color:var(--yel)}
+.tbtn{display:flex;gap:8px;align-items:center}
+.snd{min-height:40px;width:46px;padding:0;display:grid;place-items:center;background:var(--yel);border-color:#000;box-shadow:3px 3px 0 #000}
+.snd svg{width:22px;height:22px}
+.snd .x,.snd[aria-pressed=false] .w{display:none}
+.snd[aria-pressed=false] .x{display:inline}
+
+/* ---------- 오프닝 ---------- */
+.intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 42%,#262c1c 0,#0b0d08 72%);color:var(--paper);overflow:hidden;transition:opacity .6s;-webkit-user-select:none;user-select:none}
+html.nointro .intro{display:none}
+body:has(.intro:not(.bye)){overflow:hidden}
+.intro.bye{opacity:0;pointer-events:none}
+.itape{flex:none;height:16px;background:repeating-linear-gradient(-45deg,var(--yel) 0 16px,var(--ink) 16px 32px)}
+.icore{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px 18px}
+.icore::before{content:'';position:absolute;left:50%;top:118%;width:260vmax;height:260vmax;margin:-130vmax 0 0 -130vmax;background:conic-gradient(transparent 0 172deg,rgba(255,236,190,.1) 178deg,transparent 184deg);animation:sweep 7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes sweep{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
+.icore>*{position:relative;margin:0}
+.ik1{font:700 13px 'Gothic A1',sans-serif;letter-spacing:.22em;color:#a9a58c;word-break:keep-all}
+.ik2{font:400 22px/1 'Do Hyeon',sans-serif;color:#ff4d4d;border:3px solid currentColor;padding:7px 12px 5px;transform:rotate(-3deg)}
+.it{font:400 clamp(64px,17vw,156px)/.92 'Do Hyeon',sans-serif;color:var(--yel);text-shadow:5px 5px 0 var(--red),10px 10px 0 #000;opacity:0;transform:scale(2.6);filter:blur(6px)}
+.ifor{font:400 clamp(24px,6vw,44px)/1 'Black Ops One','Do Hyeon',sans-serif;color:#fff;background:var(--red);padding:9px 16px 6px;border:3px solid #fff;box-shadow:5px 5px 0 #000;opacity:0;transform:rotate(-7deg) scale(3);margin:4px 0 12px}
+.ilog{display:grid;gap:5px;font:700 15px/1.4 'Gothic A1',sans-serif;color:#d6d1ba}
+.ilog span{opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
+.it,.ifor,.ilog{display:none}
+.intro.go .it,.intro.go .ifor{display:block}
+.intro.go .ilog{display:grid}
+#introGo{min-height:60px;padding:0 32px;margin-top:10px;font:400 26px 'Do Hyeon',sans-serif;background:var(--yel);box-shadow:5px 5px 0 #000;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.isnd{font-size:13px;color:#a9a58c}
+.intro.go #introGo,.intro.go .isnd{display:none}
+.intro.hit .it{animation:slam .45s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes slam{to{opacity:1;transform:scale(1);filter:none}}
+.intro.hit .icore{animation:shake .42s}
+@keyframes shake{20%{transform:translate(-9px,5px)}40%{transform:translate(8px,-6px)}60%{transform:translate(-5px,-3px)}80%{transform:translate(3px,4px)}}
+.intro.hit::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;animation:flash .5s;pointer-events:none}
+@keyframes flash{from{opacity:.65}to{opacity:0}}
+.intro.for .ifor{animation:stamp .35s cubic-bezier(.3,1.5,.5,1) forwards}
+@keyframes stamp{to{opacity:1;transform:rotate(-7deg) scale(1)}}
+.intro.l1 .ilog span:nth-child(1),.intro.l2 .ilog span:nth-child(2),.intro.l3 .ilog span:nth-child(3){opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.icore::before,#introGo,.intro.hit .icore{animation:none}.intro.hit::after{display:none}}
 
 /* ---------- 앱 화면 (설치한 앱 · 폰 · 태블릿) ---------- */
 html.app,html.app body{height:100%;overscroll-behavior:none}
@@ -185,7 +225,7 @@ html.app.playing .tabs{display:none}
 .tabs button:active{transform:none}
 .tabs svg{width:24px;height:24px}
 .tabs button[aria-current=page]{color:var(--yel);background:#2b2e20;box-shadow:inset 0 3px 0 var(--red)}
-html.app .top #installBtn{flex:none}
+html.app .top #installBtn,html.app .top .tbtn{flex:none}
 html.app.installed #installBtn{display:none}
 /* 작전 화면: 가로 (폰을 눏혔을 때) */
 @media (orientation:landscape) and (max-height:540px){
@@ -214,9 +254,22 @@ html.app.installed #installBtn{display:none}
 </style>
 </head>
 <body>
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-label="오프닝">
+  <div class="itape"></div>
+  <div class="icore">
+    <p class="ik1">대한민국 해병대 · 제1생활관</p>
+    <p class="ik2">극비 작전 명령서 도착</p>
+    <h2 class="it">산타 몰래<br>긴빠이</h2>
+    <p class="ifor">FOR 해병대</p>
+    <p class="ilog"><span>23:00 소등 · 생활관에 산타 침투</span><span>목표: 트리 밑 선물 전량 긴빠이</span><span>들키면 선착순 한 바퀴. 무적해병, 출격!</span></p>
+    <button id="introGo" type="button">명령서 열기</button>
+    <p class="isnd">소리가 나온다 · 다시 누르면 건너뛴다</p>
+  </div>
+  <div class="itape"></div>
+</div>
 <header class="top">
   <h1>산타 몰래 긴빠이</h1>
-  <button id="installBtn" type="button" hidden>앱 설치</button>
+  <div class="tbtn"><button id="sndBtn" class="snd" type="button" aria-label="소리" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="installBtn" type="button" hidden>앱 설치</button></div>
   <p>크리스마스 이브, 소등 후 생활관. 산타가 착한 해병 명단을 쓰는 사이 트리 밑 선물을 관물대로 옮겨라. 돌아볼 때 움직이면 끝이다.</p>
 </header>
 <div class="tape"></div>
@@ -287,6 +340,7 @@ html.app.installed #installBtn{display:none}
   </div>
 </dialog>
 
+<script src="sound.js"></script>
 <script src="sprites.js"></script>
 <script>
 {
@@ -333,15 +387,8 @@ function newRound(){
 function banner(t,d){S.banner={t,d,max:d}}
 function say(t,d){S.say={t,d}}
 
-// sound
-let AC=null;
-function beep(f,d,type='square',v=.06,slide=0){
-  if(!AC)return;try{
-  const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;
-  o.type=type;o.frequency.setValueAtTime(f,n);if(slide)o.frequency.exponentialRampToValueAtTime(slide,n+d);
-  g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);
-  o.connect(g).connect(AC.destination);o.start(n);o.stop(n+d)}catch(e){}
-}
+// 효과음 (음악·효과음은 sound.js가 맡는다)
+function beep(f,d,type='square',v=.06,slide=0){SND.beep(f,d,type,v,slide)}
 
 function caught(){
   const sa=S.sa;sa.st='caught';S.hold=1.9;S.lives--;
@@ -496,8 +543,7 @@ function go(){
     if(!v){$('nickErr').textContent='닉네임을 입력해라, 해병!';$('nick').focus();return}
     if(v!==NICK){NICK=v;store.set('ginppai-nick',v);register()}
   }
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
+  SND.unlock();
   $('ov').hidden=true;I.on=I.run=false;mode(true);
   const f=act||newGame;act=null;f();
   if(document.activeElement)document.activeElement.blur();
@@ -764,13 +810,20 @@ function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   // 3D가 켜지는 동안(첫 로딩·컨텍스트 복구)은 판을 멈춰 둔다
   if(g3d==='loading'&&S&&S.run)T+=dt;else update(dt);
-  draw(dt);hud();
+  draw(dt);hud();music();
   requestAnimationFrame(loop);
+}
+// 판이 돌아가는 동안만 캐럴. 산타가 보면 먹먹하게, 걸리면 더 작게
+function music(){
+  const play=!!(S&&S.run&&g3d!=='loading'&&$('ov').hidden);
+  SND.bgm(play);
+  if(play)SND.duck(S.hold>0?2:S.sa.st==='watch'?1:0);
 }
 
 // ---------- input ----------
 const MOVE=['Space','ArrowRight','ArrowLeft','KeyD','KeyA'];
 addEventListener('keydown',e=>{
+  if(intro&&!introDone&&intro.isConnected){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)e.code==='Escape'?introEnd(true):introGo()}return}
   if($('cardDlg').open)return;
   if(!$('ov').hidden){if(e.target.tagName==='INPUT')return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)go()}return}
   if(MOVE.includes(e.code)){e.preventDefault();I.on=true}
@@ -852,6 +905,38 @@ function fail3D(why){
   g3dAt=0;
   if(++g3dFails>=3){g3d='off';console.warn('3D를 못 켜서 비상용 2D로 그린다',why);return}
   g3d='loading';setTimeout(boot3D,why==='lost'?800:300);
+}
+
+// ---------- 소리 끄기 ----------
+function syncSnd(){$('sndBtn').setAttribute('aria-pressed',String(!SND.muted))}
+$('sndBtn').addEventListener('click',()=>{SND.unlock();SND.mute(!SND.muted);syncSnd()});
+syncSnd();
+
+// ---------- 오프닝: 명령서 열기 → 행진곡과 함께 제목 → 게임 ----------
+// 폰 브라우저는 한 번 눌러야 소리를 낼 수 있어서 '명령서 열기'로 시작한다
+const intro=$('intro');let introOn=false,introDone=false;const introT=[];
+function introEnd(fast){
+  if(!intro||introDone)return;introDone=true;introT.forEach(clearTimeout);
+  intro.classList.add('bye');setTimeout(()=>intro.remove(),fast?320:650);
+}
+function introGo(){
+  if(!intro||introDone)return;
+  if(introOn)return introEnd(true); // 한 번 더 누르면 건너뛴다
+  introOn=true;SND.unlock();
+  const m=SND.march(),hit=m?m.hit*1000:900,at=(ms,f)=>introT.push(setTimeout(f,ms));
+  intro.classList.add('go','l1');
+  at(hit,()=>intro.classList.add('hit'));
+  at(hit+650,()=>intro.classList.add('for'));
+  at(hit+1300,()=>intro.classList.add('l2'));
+  at(hit+2000,()=>intro.classList.add('l3'));
+  at(hit+4200,()=>introEnd(false));
+}
+if(intro){
+  if(root.classList.contains('nointro')||window.claude){introDone=true;intro.remove()}
+  else{
+    $('introGo').addEventListener('click',e=>{e.stopPropagation();introGo()});
+    intro.addEventListener('click',()=>{if(introOn)introEnd(true)});
+  }
 }
 
 // ---------- boot ----------
