@@ -5,12 +5,14 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs && node server/dev.js",
-    "test": "node test/bots.mjs"
+    "test": "node test/bots.mjs",
+    "cf:dev": "wrangler dev --var DUR:15 --var QUICK_WAIT:2",
+    "cf:deploy": "wrangler deploy"
   },
   "devDependencies": {
-    "@neon/functions": "*",
     "esbuild": "^0.28.2",
     "three": "^0.188.0",
+    "wrangler": "^4.176.2",
     "ws": "^8.18.0"
   }
 }

@@ -21,16 +21,24 @@ node test/bots.mjs ws://localhost:8790/ws   # MATDASI_DUR=15 MATDASI_WAIT=2 로 
 
 `?server=wss://…`로 다른 서버에 붙고, `?offline=1`이면 브라우저 안 AI 연습판이 열린다.
 
-## 서버 배포
+## 서버 배포 (Cloudflare Workers + Durable Objects)
 
-**Neon Functions는 이 구조에 안 맞는다 (2026-12-22 확인).** `server/neon.js`를 기존 Neon 프로젝트에
-`matdasi` 함수로 올려 보니, 웹소켓 연결마다 다른 isolate(프로세스)로 가서 방 메모리를 같이 못 쓴다.
-연결 8개 → isolate 8개. 초대 코드로 들어가면 "방 없음", 빠른 입장도 각자 혼자 방이 된다.
-Neon 문서도 isolate 사이 공유는 Postgres로 하라고 하는데, 1초에 20번 주고받는 판에는 맞지 않는다.
+방 하나 = Durable Object 하나(`RoomDO`). 같은 방 코드로 붙은 해병은 늘 같은 곳에서 만난다.
+빠른 입장·방 만들기 때 어느 방으로 갈지는 매칭 하나(`MatchDO`, SQLite)가 고른다. 진입점은 `server/cf.js`.
+접속 주소에 할 일과 코드를 붙인다: `/ws?a=create|quick`, `/ws?a=join|rejoin&code=XXXX`.
 
-방 하나를 한 프로세스에 모아 주는 곳(예: Cloudflare Durable Objects, 상시 켜진 작은 서버)이 필요하다.
-`server/hub.js`는 웹소켓 종류를 가리지 않으므로 진입점만 새로 쓰면 된다.
+```
+npx wrangler dev --var DUR:15 --var QUICK_WAIT:2 --port 8797   # 로컬 (계정 없이 됨)
+node test/bots.mjs ws://127.0.0.1:8797/ws
+npx wrangler login      # 처음 한 번 (브라우저에서 허락)
+npx wrangler deploy     # → wss://matdasi.<계정>.workers.dev/ws
+```
 
-어디에 올리든 받은 주소를 `../matdasi/index.html`의 `<meta name="matdasi-server" content="wss://…">`에 넣고
-Vercel에 다시 배포한다. 접속 허용 출처는 진입점의 `ALLOW`(santa-ginppai*.vercel.app, localhost)를 따라 쓴다.
-`/health`가 방·접속 수를 JSON으로 돌려준다.
+받은 주소를 `../matdasi/index.html`의 `<meta name="matdasi-server" content="wss://…/ws">`에 넣고 Vercel에 다시 배포한다.
+접속 허용 출처는 `server/cf.js`의 `ALLOW`(santa-ginppai*.vercel.app, localhost). `/health`가 방·사람 수를 돌려준다.
+
+무료 플랜(2026-12 기준): Durable Object 요청 하루 10만 건, 시간 하루 13,000 GB-s. 들어오는 웹소켓 메시지는 20개가 1건,
+나가는 메시지는 무료. 넘으면 그날(UTC 0시까지)은 접속이 실패하고 요금은 안 나간다.
+4명이 꽉 찬 한 판이 대략 750건이라, 하루 수백 판 정도가 무료 범위다.
+
+Neon Functions는 안 맞았다(2026-12-22): 웹소켓 연결마다 다른 isolate로 가서 방 메모리를 같이 못 쓴다.

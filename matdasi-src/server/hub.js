@@ -1,13 +1,18 @@
-// 방·매칭·연결 관리. 소켓 종류와 상관없이 돈다 (Neon 함수, 로컬 ws, 브라우저 안 연습 판)
+// 방·매칭·연결 관리. 소켓 종류와 상관없이 돈다 (로컬 ws, Cloudflare 방 하나짜리, 브라우저 안 연습 판)
 // 소켓은 표준 WebSocket 모양이면 된다: send, close, readyState, addEventListener('message'|'close'|'error')
+// Cloudflare에서는 방마다 Hub가 하나씩 뜬다: code로 방 코드를 고정하고, 방 상태가 바뀌면 onRoom으로 알리고,
+// 빠른 입장 방을 못 찾으면 requeue로 클라이언트를 매칭으로 돌려보낸다.
 import { Game } from '../shared/sim.js';
 import { Bot, BOT_NAMES } from '../shared/bot.js';
-import { TICK, COUNTDOWN, QUICK_WAIT, MAX_PLAYERS, ROOM_CHARS, UPS, cleanNick } from '../shared/rules.js';
+import { TICK, DUR, COUNTDOWN, QUICK_WAIT, MAX_PLAYERS, ROOM_CHARS, UPS, cleanNick } from '../shared/rules.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const OPEN = 1;
 const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
+
+// 진행 중인 빠른 입장 방에 끼워 줄 최소 남은 시간(초): 90초, 짧은 판이면 절반
+export const joinMin = (dur) => Math.min(90, (dur || DUR) / 2);
 
 export class Hub {
   constructor(o = {}) {
@@ -23,6 +28,9 @@ export class Hub {
     this.t0 = 0;
     this.ticks = 0;
     this.ipCount = new Map();
+    this.fixedCode = o.code || null;        // 방 하나짜리 Hub (Cloudflare)
+    this.onRoom = o.onRoom || null;         // 방 상태 바뀜 알림
+    this.requeue = !!o.requeue;             // 빠른 입장은 매칭으로 돌려보낸다
   }
 
   stats() {
@@ -65,6 +73,7 @@ export class Hub {
   }
 
   newCode() {
+    if (this.fixedCode) return this.rooms.has(this.fixedCode) ? null : this.fixedCode;
     for (let k = 0; k < 50; k++) {
       let s = '';
       for (let i = 0; i < 4; i++) s += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
@@ -93,12 +102,13 @@ export class Hub {
     }
     if (!best) {
       for (const r of this.rooms.values()) {
-        if (r.priv || r.phase !== 'play' || r.game.timeLeft < 90) continue;
+        if (r.priv || r.phase !== 'play' || r.game.timeLeft < joinMin(this.dur)) continue;
         const n = r.humanCount();
         if (n < MAX_PLAYERS && r.members.some(m => m && !m.human) && n > bn) { best = r; bn = n }
       }
     }
     if (!best) best = this.createRoom(false);
+    if (!best && this.requeue) return c.err('requeue', '자리를 다시 찾는 중…');
     if (!best) return c.err('busy', '서버가 붐벼요. 잠시 뒤에 다시 해 주세요.');
     best.addHuman(c, nick, hgc);
   }
@@ -205,8 +215,30 @@ class Room {
     this.lastLobby = 0;
     this.lonelySince = 0;
     this.result = null;
+    this.phaseAt = hub.now();      // 지금 단계에 들어온 때 (오래 놀면 방을 닫는다)
   }
   humanCount() { return this.members.filter(m => m && m.human).length }
+
+  // 매칭에 알릴 방 요약
+  summary(closed) {
+    const now = this.hub.now(), g = this.game;
+    let ends = 0;
+    if (g && (this.phase === 'count' || this.phase === 'play')) ends = now + g.timeLeft * 1000 + (this.phase === 'count' ? Math.max(0, this.goAt - now) : 0);
+    return {
+      code: this.code, priv: this.priv, phase: closed ? 'closed' : this.phase,
+      humans: this.humanCount(), ai: g && this.phase !== 'end' ? this.members.filter(m => m && !m.human).length : 0,
+      dl: this.deadline, ends,
+    };
+  }
+  changed(closed) { if (this.hub.onRoom) try { this.hub.onRoom(this.summary(closed)) } catch { } }
+  setPhase(p) { this.phase = p; this.phaseAt = this.hub.now() }
+
+  // 오래 방치된 방: 알리고 연결까지 닫는다
+  shut(msg) {
+    const s = JSON.stringify({ t: 'err', c: 'closed', m: msg });
+    for (const m of this.online()) { const c = m.conn; c.send(s); c.room = null; try { c.ws.close(4001, 'closed') } catch { } }
+    this.close();
+  }
   online() { return this.members.filter(m => m && m.conn) }
 
   addHuman(c, nick, hgc) {
@@ -235,6 +267,7 @@ class Room {
       if (!this.priv && this.humanCount() >= MAX_PLAYERS) this.startCount();
     } else if (this.phase === 'end') c.json(this.endMsg());
     else this.sendFull(c);
+    this.changed();
   }
 
   reattach(c, slot) {
@@ -271,7 +304,8 @@ class Room {
       this.members[c.slot] = null;
       this.fixHost();
     }
-    if (!this.online().length && this.phase === 'lobby' && !this.priv) this.close();
+    if (!this.online().length && this.phase === 'lobby' && !this.priv) return this.close();
+    this.changed();
   }
 
   fixHost() {
@@ -285,6 +319,7 @@ class Room {
     for (const m of this.members) if (m && m.conn) { m.conn.room = null; m.conn = null }
     this.hub.rooms.delete(this.code);
     this.hub.log('room-', this.code);
+    this.changed(true);
   }
 
   requestStart(c) {
@@ -304,10 +339,11 @@ class Room {
     }
     this.game = new Game(this.members.map(m => ({ slot: m.slot, nick: m.nick, hgc: m.hgc, human: m.human })), { dur: this.hub.dur });
     for (const m of this.members) if (m.human && !m.conn) this.game.players[m.slot].ctl = new Bot(m.slot);
-    this.phase = 'count';
+    this.setPhase('count');
     this.goAt = this.hub.now() + COUNTDOWN * 1000;
     this.hub.log('start', this.code, this.humanCount());
     for (const m of this.online()) this.sendFull(m.conn);
+    this.changed();
   }
 
   input(c, a) {
@@ -326,15 +362,21 @@ class Room {
 
   again(c) {
     if (this.phase !== 'end') return;
-    if (!this.priv) { const m = this.members[c.slot]; const nick = m ? m.nick : '무명 해병', hgc = m && m.hgc; this.remove(c, true); this.hub.quick(c, nick, hgc); return }
+    if (!this.priv) {
+      const m = this.members[c.slot]; const nick = m ? m.nick : '무명 해병', hgc = m && m.hgc;
+      this.remove(c, true);
+      if (this.hub.requeue) return c.json({ t: 'requeue' });     // 매칭부터 다시
+      this.hub.quick(c, nick, hgc); return;
+    }
     if (c.slot !== this.host) return;
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const m = this.members[i];
       if (m && (!m.human || !m.conn)) this.members[i] = null;
     }
-    this.phase = 'lobby'; this.game = null; this.result = null;
+    this.setPhase('lobby'); this.game = null; this.result = null;
     this.fixHost();
     this.sendLobby();
+    this.changed();
   }
 
   update(now) {
@@ -343,6 +385,8 @@ class Room {
       if (!this.lonelySince) this.lonelySince = now;
       if (now - this.lonelySince > 30000) return this.close();
     } else this.lonelySince = 0;
+    if (this.phase === 'end' && now - this.phaseAt > 180000) return this.shut('시간이 지나 방을 닫았어요.');
+    if (this.phase === 'lobby' && now - this.phaseAt > 900000) return this.shut('오래 기다려서 방을 닫았어요.');
 
     // 핑 (지연 측정 겸 연결 유지)
     for (const m of this.online()) {
@@ -364,8 +408,9 @@ class Room {
     }
     if (this.phase === 'count') {
       if (now >= this.goAt) {
-        this.phase = 'play';
+        this.setPhase('play');
         for (const m of this.online()) m.conn.json({ t: 'go' });
+        this.changed();
       }
       return;
     }
@@ -377,12 +422,13 @@ class Room {
       g.step();
       this.broadcast();
       if (g.over) {
-        this.phase = 'end';
+        this.setPhase('end');
         this.result = g.ranking();
         this.hub.log('end', this.code, this.result.map(r => r.nick + ':' + r.score).join(' '));
         const msg = JSON.stringify(this.endMsg());
         for (const m of this.online()) m.conn.send(msg);
         // 끝난 뒤엔 AI 자리를 비워 둔다 (다음 판 로비에서 다시 채운다)
+        this.changed();
       }
     }
   }

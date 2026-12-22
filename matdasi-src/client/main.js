@@ -13,6 +13,8 @@ const params = new URLSearchParams(location.search);
 const local = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/.test(location.hostname);
 const SERVER = params.get('server')
   || (local ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : (document.querySelector('meta[name=matdasi-server]') || {}).content);
+// 서버 주소에 할 일과 방 코드를 붙인다 (Cloudflare는 이걸 보고 방을 고른다. 로컬 서버는 무시)
+const wsUrl = (a, code) => SERVER + (SERVER.includes('?') ? '&' : '?') + 'a=' + a + (code ? '&code=' + encodeURIComponent(code) : '');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', TOUCH);
 
@@ -84,7 +86,7 @@ async function go(mode, code) {
   const msg = mode === 'quick' ? { t: 'quick', nick } : mode === 'create' ? { t: 'create', nick } : { t: 'join', code, nick };
   try {
     if (!SERVER || params.get('offline')) throw new Error('no server');
-    await net.connect(SERVER);
+    await net.connect(wsUrl(mode, code));
     S.offline = false;
   } catch (e) {
     if (mode !== 'quick') { setPhase('menu'); return menuMsg('서버에 연결할 수 없어요. 잠시 뒤에 다시 해 주세요.') }
@@ -98,7 +100,7 @@ async function go(mode, code) {
   net.send(msg);
 }
 
-$('bQuick').onclick = () => go('quick');
+$('bQuick').onclick = () => { S.requeue = 0; go('quick') };
 $('bCreate').onclick = () => go('create');
 $('bJoin').onclick = () => {
   const code = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -182,6 +184,7 @@ function onMsg(data) {
   switch (m.t) {
     case 'ping': net.send({ t: 'pong', s: m.s }); break;
     case 'room':
+      S.requeue = 0;
       S.room = { code: m.code, priv: m.priv, slot: m.slot, key: m.key };
       if (!S.offline) sess.set(S.room);
       S.retry = 0;
@@ -195,11 +198,20 @@ function onMsg(data) {
       break;
     case 's': if (G) onSnap(m); break;
     case 'end': endGame(m); break;
+    case 'requeue': requeue(); break;      // 공개 방 한 판 더: 매칭부터 다시
     case 'err':
-      if (m.c === 'noroom' || m.c === 'full' || m.c === 'busy') leaveToMenu(m.m);
+      if (m.c === 'requeue') requeue();
+      else if (m.c === 'noroom' || m.c === 'full' || m.c === 'busy' || m.c === 'closed') leaveToMenu(m.m);
       else toast(m.m || '오류');
       break;
   }
+}
+
+// 빠른 입장 자리를 다시 찾는다 (매칭이 고른 방이 그새 찼거나 시작했을 때)
+function requeue() {
+  S.wantRoom = false;
+  if ((S.requeue = (S.requeue || 0) + 1) > 3) return leaveToMenu('서버가 붐벼요. 잠시 뒤에 다시 해 주세요.');
+  go('quick');
 }
 
 // 연결이 끊겼을 때: 방에 있었다면 다시 붙는다
@@ -216,7 +228,7 @@ async function reconnect() {
     await new Promise(r => setTimeout(r, wait));
     if (!S.wantRoom || net.open) return;
     try {
-      await net.connect(SERVER, 5000);
+      await net.connect(wsUrl('rejoin', S.room.code), 5000);
       net.send({ t: 'rejoin', code: S.room.code, slot: S.room.slot, key: S.room.key });
       return;
     } catch { }
@@ -595,7 +607,7 @@ if (saved && SERVER && (!invite || invite === saved.code)) {
   S.room = saved; S.wantRoom = true; S.lastMode = saved.priv ? 'join' : 'quick';
   setPhase('connecting');
   $('connMsg').textContent = '하던 판으로 돌아가는 중…';
-  net.connect(SERVER).then(() => net.send({ t: 'rejoin', code: saved.code, slot: saved.slot, key: saved.key }))
+  net.connect(wsUrl('rejoin', saved.code)).then(() => net.send({ t: 'rejoin', code: saved.code, slot: saved.slot, key: saved.key }))
     .catch(() => { sess.set(null); S.wantRoom = false; S.room = null; setPhase('menu') });
 } else setPhase('menu');
 
