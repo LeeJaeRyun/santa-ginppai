@@ -14,7 +14,7 @@ test/     bots.mjs(웹소켓 통합 검사), balance.mjs(AI 넷 판 돌려 보�
 
 ```
 npm install
-npm run build          # ../matdasi/game.js 와 dist/neon/index.mjs
+npm run build          # ../matdasi/game.js
 node server/dev.js     # http://localhost:8790/matdasi  (웹소켓은 같은 주소 /ws)
 node test/bots.mjs ws://localhost:8790/ws   # MATDASI_DUR=15 MATDASI_WAIT=2 로 띄우면 빨리 끝난다
 ```
@@ -39,6 +39,7 @@ npx wrangler deploy     # → wss://matdasi.<계정>.workers.dev/ws
 
 무료 플랜(2026-12 기준): Durable Object 요청 하루 10만 건, 시간 하루 13,000 GB-s. 들어오는 웹소켓 메시지는 20개가 1건,
 나가는 메시지는 무료. 넘으면 그날(UTC 0시까지)은 접속이 실패하고 요금은 안 나간다.
-4명이 꽉 찬 한 판이 대략 750건이라, 하루 수백 판 정도가 무료 범위다.
+어림잡아 사람 4명이 꽉 찬 판은 한 판에 약 750건이라 하루 130판쯤, 혼자+AI 판은 방이 떠 있는 시간(한 판 4~5분)이 먼저 차서
+하루 350판쯤이 무료 범위다. 그 이상은 유료 플랜이 필요하다.
 
 Neon Functions는 안 맞았다(2026-12-22): 웹소켓 연결마다 다른 isolate로 가서 방 메모리를 같이 못 쓴다.
