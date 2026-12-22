@@ -17,7 +17,7 @@ import { OLW, damp, clamp, rand, glowTex, sparkTex, canvasTex, canvas as mkCanva
 
 const STASH = 168, PILE = 520, PZ = .95, MX0 = -4.05, MX1 = .92;
 const mapX = gx => MX0 + (gx - STASH) / (PILE - STASH) * (MX1 - MX0);
-const FACE = { idle: 'normal', cidle: 'normal', sneak: 'sneaky', csneak: 'sneaky', run: 'sneaky', crun: 'sneaky', freeze: 'sweat', cfreeze: 'sweat', shock: 'shock', grab: 'sneaky', salute: 'normal', cheer: 'happy', sad: 'sad', flex: 'normal' };
+const FACE = { idle: 'normal', cidle: 'normal', sneak: 'sneaky', csneak: 'sneaky', run: 'sneaky', crun: 'sneaky', freeze: 'sweat', cfreeze: 'sweat', prone: 'sneaky', cprone: 'sneaky', pfreeze: 'sweat', cpfreeze: 'sweat', shock: 'shock', grab: 'sneaky', salute: 'normal', cheer: 'happy', sad: 'sad', flex: 'normal' };
 
 function markTex(ch, bg, fg) {
   return canvasTex(96, 112, (g) => {
@@ -212,8 +212,10 @@ export async function create(o) {
     else if (v.hold > 0) pk = 'shock';
     else if (grabbing) pk = 'grab';
     else if (v.moving) pk = (v.carry ? 'c' : '') + (v.running ? 'run' : 'sneak');
-    else if (v.sa === 'watch') pk = v.carry ? 'cfreeze' : 'freeze';
-    else pk = v.carry ? 'cidle' : 'idle';
+    // 판 도중 멈추면 엎드린다. 산타가 보고 있으면 얼굴을 묻고 떤다
+    else if (v.sa === 'watch') pk = v.carry ? 'cpfreeze' : 'pfreeze';
+    else pk = v.carry ? 'cprone' : 'prone';
+    const frozen = pk === 'freeze' || pk === 'cfreeze' || pk === 'pfreeze' || pk === 'cpfreeze';
     let yaw;
     if (mode !== 'play') yaw = mode === 'menu' ? .45 + Math.sin(t * .4) * .2 : .1;
     else if (v.hold > 0) yaw = Math.PI / 2 - .3;
@@ -222,10 +224,10 @@ export async function create(o) {
     if (marine) {
       const m = marine;
       m.root.position.set(mPos.x, 0, PZ);
-      m.root.rotation.y = damp(m.root.rotation.y, yaw, pk === 'freeze' || pk === 'cfreeze' ? 20 : 11, dt);
+      m.root.rotation.y = damp(m.root.rotation.y, yaw, frozen ? 20 : 11, dt);
       m.face(FACE[pk] || 'normal');
-      m.apply(poseMarine(pk, phase, t, v.grab / .6), dt, pk === 'shock' || pk === 'freeze' || pk === 'cfreeze' ? 22 : 12);
-      if (pk === 'freeze' || pk === 'cfreeze') m.body.position.x = Math.sin(t * 60) * .006;
+      m.apply(poseMarine(pk, phase, t, v.grab / .6), dt, pk === 'shock' || frozen ? 22 : 12);
+      if (frozen) m.body.position.x = Math.sin(t * 60) * .006;
       else m.body.position.x = 0;
       m.tick(dt, t);
     }

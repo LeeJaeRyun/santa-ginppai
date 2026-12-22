@@ -149,7 +149,7 @@ export class Marine {
     // 땀방울
     this.sweat = [-1, 1].map(s => { const d = new Sprite(new SpriteMaterial({ map: dropTex(), transparent: true, depthWrite: false })); d.scale.set(.07, .1, 1); d.position.set(s * .2, .14, .12); d.visible = false; head.add(d); return d });
 
-    this.a = { hy: .88, lean: 0, roll: 0, hx: 0, hY: 0, ls: 0, lz: .1, le: -.15, rs: 0, rz: -.1, re: -.15, lt: 0, lk: 0, rt: 0, rk: 0, lf: 0, rf: 0, by: 0 };
+    this.a = { hy: .88, lean: 0, roll: 0, hx: 0, hY: 0, ls: 0, lz: .1, le: -.15, rs: 0, rz: -.1, re: -.15, lt: 0, lk: 0, rt: 0, rk: 0, lf: 0, rf: 0, by: 0, pr: 0 };
     this.blink = 2; this.faceK = '';
     this.root.traverse(o => { if (o.isMesh && !o.userData.ol) o.castShadow = o.castShadow !== false });
   }
@@ -172,7 +172,14 @@ export class Marine {
     const a = this.a;
     for (const key in P) a[key] = damp(a[key], P[key], k, dt);
     this.hips.position.y = a.hy;
-    this.body.position.y = a.by;
+    // pr: 엎드림 정도(0 서 있음 → 1 바닥에 납작). 몸 전체를 앞으로 눕히고 가운데가 제자리에 오게 민다
+    const pr = a.pr;
+    this.body.rotation.x = pr * 1.5;
+    this.body.position.y = a.by + pr * .12;
+    this.body.position.z = -pr * .92;
+    // 들고 있던 선물은 엎드리면 머리 앞 바닥으로, 똑바로 선 채로
+    this.hold.position.set(0, .2 + pr * .8, .36 - pr * .22);
+    this.hold.rotation.x = -pr * 1.5;
     this.spine.rotation.set(a.lean, 0, a.roll);
     this.head.rotation.set(a.hx, a.hY, 0);
     this.armL.sh.rotation.set(a.ls, 0, a.lz); this.armL.el.rotation.x = a.le;
@@ -201,7 +208,7 @@ function dropTex() {
 // 자세 만들기
 export function poseMarine(k, ph, t, x = 0) {
   const s = Math.sin(ph), c = Math.cos(ph), mx = Math.max;
-  const P = { hy: .88, lean: .03, roll: 0, hx: 0, hY: 0, ls: .05, lz: .12, le: -.18, rs: .05, rz: -.12, re: -.18, lt: 0, lk: 0, rt: 0, rk: 0, lf: 0, rf: 0, by: 0 };
+  const P = { hy: .88, lean: .03, roll: 0, hx: 0, hY: 0, ls: .05, lz: .12, le: -.18, rs: .05, rz: -.12, re: -.18, lt: 0, lk: 0, rt: 0, rk: 0, lf: 0, rf: 0, by: 0, pr: 0 };
   const hug = () => { P.ls = -1.05; P.lz = .22; P.le = -.62; P.rs = -1.05; P.rz = -.22; P.re = -.62 };
   switch (k) {
     case 'idle': case 'cidle':
@@ -221,6 +228,17 @@ export function poseMarine(k, ph, t, x = 0) {
       P.rs = -.85 - S * .12; P.rz = -.32; P.re = -1.75;
       if (k[0] === 'c') { hug(); P.lean = .12; P.hx = -.05 }
       if (f) { P.hY = .5; P.roll = .02 }
+      break;
+    }
+    // 멈추면 바닥에 납작 엎드린다(포복). pfreeze는 산타가 보고 있을 때: 얼굴을 묻고 덜덜
+    case 'prone': case 'cprone': case 'pfreeze': case 'cpfreeze': {
+      const w = k === 'pfreeze' || k === 'cpfreeze', c = k[0] === 'c';
+      P.pr = 1; P.hy = .88; P.lean = -.04 + Math.sin(t * 2.2) * (w ? .006 : .018);
+      P.hx = w ? -.25 : -1.02; P.hY = w ? 0 : Math.sin(t * .7) * .38;
+      P.lt = .06; P.rt = .04; P.lk = .14; P.rk = w ? .12 : .42 + Math.sin(t * 1.3) * .08; P.lf = 1.05; P.rf = .95;
+      if (c) { P.ls = -2.3; P.lz = .26; P.le = -.6; P.rs = -2.3; P.rz = -.26; P.re = -.6 }
+      else if (w) { P.ls = -2.55; P.lz = .55; P.le = -1.05; P.rs = -2.55; P.rz = -.55; P.re = -1.05 }
+      else { P.ls = -1.9; P.lz = .5; P.le = -1.25; P.rs = -1.9; P.rz = -.5; P.re = -1.25 }
       break;
     }
     case 'run': case 'crun':
