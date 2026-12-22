@@ -137,10 +137,24 @@ dialog h2{color:var(--red);font-size:30px;margin-bottom:10px}
 .toast[hidden]{display:none}
 .toast b{color:var(--yel)}
 .tbtn{display:flex;gap:8px;align-items:center}
-.snd{min-height:40px;width:46px;padding:0;display:grid;place-items:center;background:var(--yel);border-color:#000;box-shadow:3px 3px 0 #000}
+/* 게임 화면 오른쪽 위 소리 버튼 → 소리 조절 창 */
+.snd{position:absolute;top:8px;right:8px;z-index:6;min-height:40px;width:44px;padding:0;display:grid;place-items:center;background:var(--yel);border:3px solid #000;box-shadow:2px 2px 0 #000}
 .snd svg{width:22px;height:22px}
-.snd .x,.snd[aria-pressed=false] .w{display:none}
-.snd[aria-pressed=false] .x{display:inline}
+.snd .x,.snd.off .w{display:none}
+.snd.off .x{display:inline}
+#sndDlg{width:min(92vw,360px)}
+#sndDlg::backdrop{background:#0a0d1899}
+.sndw{margin:-4px 0 12px;padding:6px 10px;background:var(--ink);color:var(--yel);font-weight:700;font-size:14px}
+.sndw[hidden]{display:none}
+.vrow{display:grid;grid-template-columns:3.6em minmax(0,1fr) 2.2em;align-items:center;gap:10px;margin:0 0 10px;font-weight:700}
+.vrow output{font:400 20px 'Black Ops One',sans-serif;text-align:right}
+.vrow input{-webkit-appearance:none;appearance:none;width:100%;height:40px;margin:0;background:none;cursor:pointer}
+.vrow input::-webkit-slider-runnable-track{height:12px;border:2px solid var(--ink);background:linear-gradient(var(--red),var(--red)) 0 0/var(--p,80%) 100% no-repeat,var(--od2)}
+.vrow input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:32px;margin-top:-12px;background:var(--yel);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.vrow input::-moz-range-track{height:8px;border:2px solid var(--ink);background:var(--od2)}
+.vrow input::-moz-range-progress{height:8px;background:var(--red)}
+.vrow input::-moz-range-thumb{width:18px;height:26px;border-radius:0;background:var(--yel);border:3px solid var(--ink)}
+.vrow input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 
 /* ---------- 오프닝 ---------- */
 .intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 42%,#262c1c 0,#0b0d08 72%);color:var(--paper);overflow:hidden;transition:opacity .6s;-webkit-user-select:none;user-select:none}
@@ -247,7 +261,7 @@ html.app.installed #installBtn{display:none}
   html.app .ctl small{display:none}
   html.app #bSneak{grid-area:a;margin-left:calc(env(safe-area-inset-left) + 8px)}
   html.app #bRun{grid-area:b;margin-right:calc(env(safe-area-inset-right) + 8px)}
-  html.app.menu #bSneak,html.app.menu #bRun{visibility:hidden}
+  html.app.menu #bSneak,html.app.menu #bRun,html.app.menu .snd{visibility:hidden}
   html.app .tabs button{min-height:46px;flex-direction:row;gap:8px}
   html.app .tabs svg{width:20px;height:20px}
 }
@@ -269,7 +283,7 @@ html.app.installed #installBtn{display:none}
 </div>
 <header class="top">
   <h1>산타 몰래 긴빠이</h1>
-  <div class="tbtn"><button id="sndBtn" class="snd" type="button" aria-label="소리" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="installBtn" type="button" hidden>앱 설치</button></div>
+  <div class="tbtn"><button id="installBtn" type="button" hidden>앱 설치</button></div>
   <p>크리스마스 이브, 소등 후 생활관. 산타가 착한 해병 명단을 쓰는 사이 트리 밑 선물을 관물대로 옮겨라. 돌아볼 때 움직이면 끝이다.</p>
 </header>
 <div class="tape"></div>
@@ -286,7 +300,7 @@ html.app.installed #installBtn{display:none}
     <div>최고 <b id="hBest">0</b></div>
   </div>
   <div class="stage">
-    <div class="view"><canvas id="gl" aria-hidden="true"></canvas><canvas id="cv" width="960" height="540" aria-label="게임 화면"></canvas></div>
+    <div class="view"><canvas id="gl" aria-hidden="true"></canvas><canvas id="cv" width="960" height="540" aria-label="게임 화면"></canvas><button id="sndBtn" class="snd" type="button" aria-label="소리 조절" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 9h4l5-4v14l-5-4h-4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
     <div class="ov" id="ov">
       <div class="order">
         <span class="stamp">극비</span>
@@ -327,6 +341,13 @@ html.app.installed #installBtn{display:none}
 </nav>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<dialog id="sndDlg" aria-labelledby="sndT">
+  <h2 id="sndT">소리 조절</h2>
+  <p class="sndw" id="sndW" hidden>작전 잠깐 멈춤 · 닫으면 이어서 한다</p>
+  <label class="vrow"><span>음악</span><input id="vMus" type="range" min="0" max="100" step="5" aria-label="음악 크기"><output id="oMus">80</output></label>
+  <label class="vrow"><span>효과음</span><input id="vSfx" type="range" min="0" max="100" step="5" aria-label="효과음 크기"><output id="oSfx">80</output></label>
+  <div class="dlgb"><button id="sndMute" class="ghost" type="button">소리 끄기</button><button id="sndX" type="button">닫기</button></div>
+</dialog>
 <dialog id="cardDlg" aria-labelledby="cardT">
   <h2 id="cardT">내 계급 카드</h2>
   <img id="cardImg" alt="내 닉네임과 계급이 적힌 카드">
@@ -808,8 +829,8 @@ function hud(){
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  // 3D가 켜지는 동안(첫 로딩·컨텍스트 복구)은 판을 멈춰 둔다
-  if(g3d==='loading'&&S&&S.run)T+=dt;else update(dt);
+  // 3D가 켜지는 동안(첫 로딩·컨텍스트 복구)과 소리 조절 창이 열린 동안은 판을 멈춰 둔다
+  if(S&&S.run&&(g3d==='loading'||sndDlg.open))T+=dt;else update(dt);
   draw(dt);hud();music();
   requestAnimationFrame(loop);
 }
@@ -824,7 +845,7 @@ function music(){
 const MOVE=['Space','ArrowRight','ArrowLeft','KeyD','KeyA'];
 addEventListener('keydown',e=>{
   if(intro&&!introDone&&intro.isConnected){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)e.code==='Escape'?introEnd(true):introGo()}return}
-  if($('cardDlg').open)return;
+  if($('cardDlg').open||sndDlg.open)return;
   if(!$('ov').hidden){if(e.target.tagName==='INPUT')return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)go()}return}
   if(MOVE.includes(e.code)){e.preventDefault();I.on=true}
   if(e.key==='Shift')I.run=true;
@@ -908,8 +929,26 @@ function fail3D(why){
 }
 
 // ---------- 소리 끄기 ----------
-function syncSnd(){$('sndBtn').setAttribute('aria-pressed',String(!SND.muted))}
-$('sndBtn').addEventListener('click',()=>{SND.unlock();SND.mute(!SND.muted);syncSnd()});
+// 소리 조절 창: 작전 중에 열면 판을 잠깐 멈춘다
+const sndDlg=$('sndDlg'),VOLS=[['mus','vMus','oMus'],['sfx','vSfx','oSfx']];
+function syncSnd(){
+  $('sndBtn').classList.toggle('off',SND.muted);
+  $('sndMute').textContent=SND.muted?'소리 켜기':'소리 끄기';
+  for(const [k,id,o] of VOLS){const v=SND.vol(k);$(id).value=v;$(id).style.setProperty('--p',v+'%');$(o).textContent=v}
+}
+$('sndBtn').addEventListener('click',()=>{
+  SND.unlock();I.on=I.run=false;sync();syncSnd();
+  $('sndW').hidden=!(S&&S.run);
+  sndDlg.showModal();
+});
+// 닫으면 브라우저가 소리 버튼에 초점을 되돌린다. 스페이스로 다시 열리지 않게 초점을 뺀다
+function sndShut(){if(sndDlg.open)sndDlg.close();I.on=I.run=false;sync();$('sndBtn').blur()}
+sndDlg.addEventListener('cancel',e=>{e.preventDefault();sndShut()}); // Esc로 닫을 때
+sndDlg.addEventListener('close',sndShut);
+sndDlg.addEventListener('click',e=>{const r=sndDlg.getBoundingClientRect();if(e.target===sndDlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))sndShut()});
+$('sndX').addEventListener('click',sndShut);
+$('sndMute').addEventListener('click',()=>{SND.unlock();SND.mute(!SND.muted);syncSnd()});
+for(const [k,id] of VOLS)$(id).addEventListener('input',e=>{SND.unlock();if(SND.muted)SND.mute(false);SND.setVol(k,+e.target.value);syncSnd();SND.preview(k)});
 syncSnd();
 
 // ---------- 오프닝: 명령서 열기 → 행진곡과 함께 제목 → 게임 ----------
@@ -917,19 +956,21 @@ syncSnd();
 const intro=$('intro');let introOn=false,introDone=false;const introT=[];
 function introEnd(fast){
   if(!intro||introDone)return;introDone=true;introT.forEach(clearTimeout);
+  if(fast)SND.hush();
   intro.classList.add('bye');setTimeout(()=>intro.remove(),fast?320:650);
 }
 function introGo(){
   if(!intro||introDone)return;
   if(introOn)return introEnd(true); // 한 번 더 누르면 건너뛴다
   introOn=true;SND.unlock();
-  const m=SND.march(),hit=m?m.hit*1000:900,at=(ms,f)=>introT.push(setTimeout(f,ms));
+  // 기상나팔 박자에 맞춘다: 첫 박에 제목, 3마디 도장, 5·7마디 줄글. 소리가 안 나는 기기는 짧게
+  const c=SND.reveille()||{hit:.3,stamp:1,l2:1.7,l3:2.4,end:4.6},at=(s,f)=>introT.push(setTimeout(f,s*1000));
   intro.classList.add('go','l1');
-  at(hit,()=>intro.classList.add('hit'));
-  at(hit+650,()=>intro.classList.add('for'));
-  at(hit+1300,()=>intro.classList.add('l2'));
-  at(hit+2000,()=>intro.classList.add('l3'));
-  at(hit+4200,()=>introEnd(false));
+  at(c.hit,()=>intro.classList.add('hit'));
+  at(c.stamp,()=>intro.classList.add('for'));
+  at(c.l2,()=>intro.classList.add('l2'));
+  at(c.l3,()=>intro.classList.add('l3'));
+  at(c.end,()=>introEnd(false));
 }
 if(intro){
   if(root.classList.contains('nointro')||window.claude){introDone=true;intro.remove()}

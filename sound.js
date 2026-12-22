@@ -1,11 +1,17 @@
 // 산타 몰래 긴빠이 소리: 파일 없이 Web Audio로 직접 연주한다
-// - 오프닝: 새로 지은 군악대풍 행진곡 (작은북 롤 → 금관 팡파르 → 큰북·심벌)
+// - 오프닝: 기상나팔 (미군 'Reveille', 1800년대 전래 나팔 신호 · 저작권 없음. 국군 기상나팔도 이 곡)
 // - 게임 중: 'Jingle Bells'(J. Pierpont, 1857 · 저작권 만료) 8비트 폴카 편곡
 // - 산타가 돌아보면 음악이 먹먹해지고, 걸리면 더 작아진다
+// - 음악·효과음 크기는 따로 조절하고 기기에 기억한다
 const SND = (() => {
-  let ac = null, out, sfx, mus, lp, noise, muted = false, duckK = -1;
-  try { muted = localStorage.getItem('ginppai-sound') === 'off' } catch (e) { }
-  const VOL = .9;
+  let ac = null, out, sfx, mus, musV, lp, verb, noise, muted = false, duckK = -1;
+  const vol = { mus: 80, sfx: 80 };
+  try {
+    muted = localStorage.getItem('ginppai-sound') === 'off';
+    const v = JSON.parse(localStorage.getItem('ginppai-vol') || '{}');
+    for (const k in vol) if (Number.isFinite(v[k])) vol[k] = Math.max(0, Math.min(100, Math.round(v[k])));
+  } catch (e) { }
+  const VOL = .9, gainOf = v => Math.pow(v / 80, 2); // 80이 원래 크기, 100이면 조금 더 크게
   const NI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const hz = s => { const m = /^([A-G])(b|#)?(\d)$/.exec(s); return 440 * Math.pow(2, (NI[m[1]] + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0) + 12 * (+m[3] + 1) - 69) / 12) };
 
@@ -16,11 +22,18 @@ const SND = (() => {
     out = ac.createGain(); out.gain.value = muted ? 0 : VOL;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4;
     out.connect(comp).connect(ac.destination);
-    sfx = ac.createGain(); sfx.connect(out);
+    sfx = ac.createGain(); sfx.gain.value = gainOf(vol.sfx); sfx.connect(out);
+    musV = ac.createGain(); musV.gain.value = gainOf(vol.mus); musV.connect(out);
     lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 16000; lp.Q.value = .8;
-    mus = ac.createGain(); mus.gain.value = .55; mus.connect(lp).connect(out);
+    mus = ac.createGain(); mus.gain.value = .55; mus.connect(lp).connect(musV);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // 연병장에 울려 퍼지는 잔향 (나팔용)
+    try {
+      const n = Math.floor(ac.sampleRate * 1.8), ir = ac.createBuffer(2, n, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) }
+      verb = ac.createConvolver(); verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = .3; verb.connect(vg).connect(musV);
+    } catch (e) { verb = null }
     // 다른 앱·탭으로 가면 소리를 멈춘다
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => { }); else ac.resume().catch(() => { }) });
     if (ac.state === 'suspended') ac.resume().catch(() => { });
@@ -55,26 +68,52 @@ const SND = (() => {
     for (const c of [-8, 8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(fl); o.start(t); o.stop(t + dur + .05) }
   }
 
-  // ---------- 오프닝 행진곡 (새로 지은 곡) ----------
-  // 돌려주는 값: 금관이 터지는 순간과 끝나는 순간까지 남은 초
-  function march() {
+  // 나팔: 살짝 어긋난 톱니파 둘 + 입술로 밀어 올리는 첫소리 + 숨소리 + 긴 음엔 떨림
+  function bugle(dst, f, t, dur, v) {
+    const fl = ac.createBiquadFilter(), g = ac.createGain(); fl.type = 'lowpass'; fl.Q.value = 1.8;
+    fl.frequency.setValueAtTime(f * 1.6, t); fl.frequency.linearRampToValueAtTime(f * 6, t + .03);
+    fl.frequency.exponentialRampToValueAtTime(f * 3.4, t + .2);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 1.2, t + .016); g.gain.exponentialRampToValueAtTime(v, t + .08);
+    g.gain.setValueAtTime(v, t + Math.max(.08, dur - .05)); g.gain.linearRampToValueAtTime(0, t + dur);
+    fl.connect(g).connect(dst);
+    const lfo = ac.createOscillator(), dep = ac.createGain(); lfo.frequency.value = 5.3;
+    dep.gain.setValueAtTime(0, t); if (dur > .5) { dep.gain.setValueAtTime(0, t + .3); dep.gain.linearRampToValueAtTime(f * .006, t + .7) }
+    lfo.connect(dep); lfo.start(t); lfo.stop(t + dur + .05);
+    for (const c of [-5, 5]) {
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = c;
+      o.frequency.setValueAtTime(f * .972, t); o.frequency.exponentialRampToValueAtTime(f, t + .035);
+      dep.connect(o.frequency); o.connect(fl); o.start(t); o.stop(t + dur + .05);
+    }
+    hiss(dst, t, .06, v * .22, 'bandpass', f * 2.5, 1.2);
+  }
+
+  // ---------- 오프닝 기상나팔 ----------
+  // 미군 Reveille 앞 8마디. 나팔 악보(C)대로 적고, B♭ 나팔이라 실제 소리는 한 음(2반음) 낮다
+  const BUGLE = { G4: 'F4', C5: 'Bb4', E5: 'D5', G5: 'F5' };
+  const R1 = 'C5 1,E5 .5,C5 .5,G4 1,E5 1,';
+  const REV = ('G4 1,' + R1 + R1 + 'C5 1,E5 .5,C5 .5,G4 1,C5 1,E5 2~,C5 1,G4 1,' + R1 + R1 + 'C5 1,E5 .5,C5 .5,G4 1,G4 1,C5 4!').split(',');
+  let horn = null;
+  // 돌려주는 값: 화면 연출 시점(초). 제목은 첫 박, 도장은 3마디, 줄글은 5·7마디, 끝은 마지막 음이 울린 뒤
+  function reveille() {
     if (!init()) return null;
-    const now = ac.currentTime, t0 = now + .06, B = .4, d = ac.createGain(); d.gain.value = 1; d.connect(out);
-    for (let i = 0; i < 26; i++) snare(d, t0 + i * .034, .05 + i * .013); // 작은북 롤
-    const T = t0 + .9;
-    const mel = [['Bb4', 0, 1], ['F4', 1, .5], ['Bb4', 1.5, .5], ['D5', 2, 1], ['F5', 3, 1],
-      ['Eb5', 4, .5], ['D5', 4.5, .5], ['C5', 5, .5], ['Bb4', 5.5, .5], ['C5', 6, 1], ['F5', 7, 1],
-      ['D5', 8, .5], ['F5', 8.5, .5], ['Bb5', 9, 3]];
-    for (const [n, b, l] of mel) brass(d, hz(n), T + b * B, l * B * .9, .15);
-    const pad = [[['Bb3', 'D4', 'F4'], 0, 4], [['Bb3', 'Eb4', 'G4'], 4, 2], [['A3', 'C4', 'F4'], 6, 2], [['Bb3', 'D4', 'F4'], 8, 4]];
-    for (const [ns, b, l] of pad) for (const n of ns) brass(d, hz(n), T + b * B, l * B * .95, .05);
-    const bass = [['Bb2', 0], ['F2', 1], ['Bb2', 2], ['F2', 3], ['Eb2', 4], ['Bb2', 5], ['F2', 6], ['C3', 7], ['Bb2', 8]];
-    for (const [n, b] of bass) brass(d, hz(n), T + b * B, (b === 8 ? 3.5 : .85) * B, .13);
-    for (let b = 0; b < 8; b++) { if (b % 2 === 0) kick(d, T + b * B, .75); else snare(d, T + b * B, .34); snare(d, T + b * B + B * .5, .12) }
-    snare(d, T + 7 * B + B * .75, .2);
-    crash(d, T, .3); kick(d, T, .9); crash(d, T + 8 * B, .36); kick(d, T + 8 * B, 1);
-    setTimeout(() => d.disconnect(), (T + 14 * B - now) * 1000);
-    return { hit: T - now, end: T + 12 * B - now };
+    hush();
+    const now = ac.currentTime, e = .23, t0 = now + .08, d = ac.createGain(); // e: 8분음표(초)
+    d.gain.value = 1; d.connect(musV); if (verb) d.connect(verb); horn = d;
+    let b = 0;
+    for (const s of REV) {
+      const [n, l] = s.split(' '), len = parseFloat(l), f = hz(BUGLE[n]);
+      const dur = l.endsWith('!') ? len * e + .35 : l.endsWith('~') ? len * e : len * e * (len < 1 ? .8 : .66);
+      bugle(d, f, t0 + b * e, dur, .2); b += len;
+    }
+    setTimeout(() => { if (horn === d) horn = null; d.disconnect() }, (t0 + b * e + 2.5 - now) * 1000);
+    const D = t0 + e - now, bar = 4 * e;
+    return { hit: D, stamp: D + 2 * bar, l2: D + 4 * bar, l3: D + 6 * bar, end: D + 8 * bar + .25 };
+  }
+  // 건너뛰면 나팔을 바로 줄인다
+  function hush() {
+    if (!horn || !ac) return; const d = horn, n = ac.currentTime; horn = null;
+    d.gain.cancelScheduledValues(n); d.gain.setValueAtTime(d.gain.value, n); d.gain.linearRampToValueAtTime(0, n + .25);
+    setTimeout(() => d.disconnect(), 400);
   }
 
   // ---------- 게임 중 캐럴: Jingle Bells (1857, 저작권 만료) ----------
@@ -148,5 +187,18 @@ const SND = (() => {
     muted = m; try { localStorage.setItem('ginppai-sound', m ? 'off' : 'on') } catch (e) { }
     if (ac) out.gain.setTargetAtTime(m ? 0 : VOL, ac.currentTime, .05);
   }
-  return { unlock: init, march, bgm, duck, beep, mute, get muted() { return muted } };
+  // k: 'mus'(음악·나팔) | 'sfx'(효과음), v: 0~100
+  function setVol(k, v) {
+    if (!(k in vol)) return; vol[k] = Math.max(0, Math.min(100, Math.round(v)));
+    try { localStorage.setItem('ginppai-vol', JSON.stringify(vol)) } catch (e) { }
+    if (ac) (k === 'mus' ? musV : sfx).gain.setTargetAtTime(gainOf(vol[k]), ac.currentTime, .03);
+  }
+  // 음악 크기를 움직일 때 캐럴이 안 나오고 있으면 나팔 한 음으로 들려준다
+  let pv = 0;
+  function preview(k) {
+    if (!ac || ac.state !== 'running' || performance.now() - pv < 220) return; pv = performance.now();
+    if (k === 'sfx') beep(660, .09, 'square', .06);
+    else if (!on) bugle(musV, hz('Bb4'), ac.currentTime + .01, .28, .18);
+  }
+  return { unlock: init, reveille, hush, bgm, duck, beep, mute, setVol, preview, vol: k => vol[k], get muted() { return muted } };
 })();
