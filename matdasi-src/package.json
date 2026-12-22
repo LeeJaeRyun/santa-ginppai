@@ -1,0 +1,16 @@
+{
+  "name": "matdasi-ginppai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node server/dev.js",
+    "test": "node test/bots.mjs"
+  },
+  "devDependencies": {
+    "@neon/functions": "*",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0",
+    "ws": "^8.18.0"
+  }
+}
